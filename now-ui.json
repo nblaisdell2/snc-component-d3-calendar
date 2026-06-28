@@ -1,0 +1,407 @@
+{
+  "components": {
+    "x-1295779-calendar-chart-uic": {
+      "innerComponents": [],
+      "uiBuilder": {
+        "associatedTypes": ["global.core", "global.landing-page"],
+        "label": "D3 Calendar Heatmap",
+        "tileIcon": "./tile-icon/generic-tile-icon.svg",
+        "description": "A GitHub-style calendar heatmap rendered with D3.js. A year-of-days grid (53 week columns x 7 weekday rows) where each day cell is colored by its value via a sequential, diverging, or quantized color scale. Month labels, weekday labels, optional month separators, color legend, hover tooltip. Multiple years stack vertically. Restyle it entirely from the property panel and hook into chart/day click and hover events.",
+        "category": "primitives"
+      },
+      "properties": [
+        {
+          "name": "data",
+          "label": "Data · Days",
+          "description": "Flat array of day records, each: { date: 'YYYY-MM-DD', value }. 'date' is parsed as %Y-%m-%d (Date objects are also accepted); 'value' drives the day cell color. Days with no record render in the empty color. Bind to a data resource or leave empty to show built-in sample data.",
+          "fieldType": "json"
+        },
+        {
+          "name": "chartTitle",
+          "label": "Header & border · Title",
+          "description": "Title rendered above the calendar. Leave blank to hide.",
+          "fieldType": "string",
+          "defaultValue": "Daily Ticket Volume"
+        },
+        {
+          "name": "titleFontSize",
+          "label": "Header & border · Title font size",
+          "description": "Font size (px) of the chart title.",
+          "fieldType": "number",
+          "defaultValue": 18
+        },
+        {
+          "name": "titleColor",
+          "label": "Header & border · Title color",
+          "description": "Color of the chart title text.",
+          "fieldType": "string",
+          "defaultValue": "#374151"
+        },
+        {
+          "name": "componentWidth",
+          "label": "Header & border · Width",
+          "description": "Outer component width as a CSS length (e.g. 100%, 720px). A bare number is treated as px.",
+          "fieldType": "string",
+          "defaultValue": "100%"
+        },
+        {
+          "name": "componentPadding",
+          "label": "Header & border · Padding",
+          "description": "Padding inside the component as a CSS length (e.g. 12px).",
+          "fieldType": "string",
+          "defaultValue": "12px"
+        },
+        {
+          "name": "backgroundColor",
+          "label": "Header & border · Background color",
+          "description": "Background fill of the chart area. Use 'transparent' to inherit.",
+          "fieldType": "string",
+          "defaultValue": "transparent"
+        },
+        {
+          "name": "borderColor",
+          "label": "Header & border · Border color",
+          "description": "Border color of the component. Combine with border width.",
+          "fieldType": "string",
+          "defaultValue": ""
+        },
+        {
+          "name": "borderWidth",
+          "label": "Header & border · Border width",
+          "description": "Border width (px) of the component. 0 hides the border.",
+          "fieldType": "number",
+          "defaultValue": 0
+        },
+        {
+          "name": "borderRadius",
+          "label": "Header & border · Border radius",
+          "description": "Corner radius (px) of the component border.",
+          "fieldType": "number",
+          "defaultValue": 0
+        },
+        {
+          "name": "chartHeight",
+          "label": "Display · Min height (px)",
+          "description": "Minimum chart height in pixels. The calendar is naturally sized from the number of year-blocks and the cell size; this value acts as a minimum/override and the chart grows beyond it as needed.",
+          "fieldType": "number",
+          "defaultValue": 200
+        },
+        {
+          "name": "cellSize",
+          "label": "Display · Cell size (px)",
+          "description": "Side length (px) of each day cell.",
+          "fieldType": "number",
+          "defaultValue": 14
+        },
+        {
+          "name": "cellGap",
+          "label": "Display · Cell gap (px)",
+          "description": "Gap (px) between adjacent day cells.",
+          "fieldType": "number",
+          "defaultValue": 3
+        },
+        {
+          "name": "cellRadius",
+          "label": "Display · Cell corner radius (px)",
+          "description": "Corner radius (px) of each day cell.",
+          "fieldType": "number",
+          "defaultValue": 2
+        },
+        {
+          "name": "weekStart",
+          "label": "Display · Week starts on",
+          "description": "Which weekday the rows start on.",
+          "fieldType": "choice",
+          "defaultValue": "sunday",
+          "typeMetadata": { "variant": "dropdown" },
+          "choices": [
+            { "label": "Sunday", "value": "sunday" },
+            { "label": "Monday", "value": "monday" }
+          ]
+        },
+        {
+          "name": "yearOrder",
+          "label": "Display · Year order",
+          "description": "Order in which multiple year-blocks stack vertically.",
+          "fieldType": "choice",
+          "defaultValue": "asc",
+          "typeMetadata": { "variant": "dropdown" },
+          "choices": [
+            { "label": "Ascending (oldest first)", "value": "asc" },
+            { "label": "Descending (newest first)", "value": "desc" }
+          ]
+        },
+        {
+          "name": "emptyColor",
+          "label": "Display · Empty-day color",
+          "description": "Fill color for days that have no data record.",
+          "fieldType": "string",
+          "defaultValue": "#ebedf0"
+        },
+        {
+          "name": "colorScaleType",
+          "label": "Display · Color scale type",
+          "description": "How values map to colors: sequential (single hue ramp), diverging (two hues around a midpoint), or quantize (discrete steps).",
+          "fieldType": "choice",
+          "defaultValue": "sequential",
+          "typeMetadata": { "variant": "dropdown" },
+          "choices": [
+            { "label": "Sequential", "value": "sequential" },
+            { "label": "Diverging", "value": "diverging" },
+            { "label": "Quantize", "value": "quantize" }
+          ]
+        },
+        {
+          "name": "colorScheme",
+          "label": "Display · Color scheme",
+          "description": "Color interpolator used by the scale.",
+          "fieldType": "choice",
+          "defaultValue": "greens",
+          "typeMetadata": { "variant": "dropdown" },
+          "choices": [
+            { "label": "Greens", "value": "greens" },
+            { "label": "Blues", "value": "blues" },
+            { "label": "Oranges", "value": "oranges" },
+            { "label": "Reds", "value": "reds" },
+            { "label": "Purples", "value": "purples" },
+            { "label": "Viridis", "value": "viridis" },
+            { "label": "Inferno", "value": "inferno" },
+            { "label": "Magma", "value": "magma" },
+            { "label": "Cividis", "value": "cividis" },
+            { "label": "YlOrRd", "value": "YlOrRd" },
+            { "label": "YlGnBu", "value": "YlGnBu" },
+            { "label": "RdYlGn", "value": "RdYlGn" },
+            { "label": "RdBu", "value": "RdBu" },
+            { "label": "Spectral", "value": "spectral" }
+          ]
+        },
+        {
+          "name": "reverseColors",
+          "label": "Display · Reverse colors",
+          "description": "Reverse the direction of the color scale.",
+          "fieldType": "boolean",
+          "defaultValue": false
+        },
+        {
+          "name": "colorMin",
+          "label": "Display · Color domain min",
+          "description": "Fix the low end of the color domain. Leave blank to use the data minimum.",
+          "fieldType": "number"
+        },
+        {
+          "name": "colorMax",
+          "label": "Display · Color domain max",
+          "description": "Fix the high end of the color domain. Leave blank to use the data maximum.",
+          "fieldType": "number"
+        },
+        {
+          "name": "divergingMidpoint",
+          "label": "Display · Diverging midpoint",
+          "description": "Midpoint value for the diverging scale. Leave blank to use the data mean.",
+          "fieldType": "number"
+        },
+        {
+          "name": "quantizeSteps",
+          "label": "Display · Quantize steps",
+          "description": "Number of discrete color steps when the scale type is 'quantize'.",
+          "fieldType": "number",
+          "defaultValue": 5
+        },
+        {
+          "name": "showMonthLabels",
+          "label": "Display · Show month labels",
+          "description": "Show month names along the top of each year block.",
+          "fieldType": "boolean",
+          "defaultValue": true
+        },
+        {
+          "name": "showWeekdayLabels",
+          "label": "Display · Show weekday labels",
+          "description": "Show weekday names along the left of each year block.",
+          "fieldType": "boolean",
+          "defaultValue": true
+        },
+        {
+          "name": "weekdayLabelMode",
+          "label": "Display · Weekday label mode",
+          "description": "Show every weekday label, or every other one (alternate).",
+          "fieldType": "choice",
+          "defaultValue": "alternate",
+          "typeMetadata": { "variant": "dropdown" },
+          "choices": [
+            { "label": "All", "value": "all" },
+            { "label": "Alternate", "value": "alternate" }
+          ]
+        },
+        {
+          "name": "showMonthBorders",
+          "label": "Display · Show month separators",
+          "description": "Draw thin separators between months within each year block.",
+          "fieldType": "boolean",
+          "defaultValue": false
+        },
+        {
+          "name": "monthBorderColor",
+          "label": "Display · Month separator color",
+          "description": "Color of the month separators.",
+          "fieldType": "string",
+          "defaultValue": "#c6c6c6"
+        },
+        {
+          "name": "dateFormat",
+          "label": "Display · Tooltip date format",
+          "description": "d3-time-format spec for the {date} token in tooltips (e.g. %b %-d, %Y).",
+          "fieldType": "string",
+          "defaultValue": "%b %-d, %Y"
+        },
+        {
+          "name": "fontFamily",
+          "label": "Display · Font family",
+          "description": "Base font family for labels. Blank inherits from the page.",
+          "fieldType": "string",
+          "defaultValue": ""
+        },
+        {
+          "name": "axisTextColor",
+          "label": "Display · Label color",
+          "description": "Color of month/weekday/year labels.",
+          "fieldType": "string",
+          "defaultValue": "#6b7280"
+        },
+        {
+          "name": "axisFontSize",
+          "label": "Display · Label font size",
+          "description": "Font size (px) of month/weekday/year labels.",
+          "fieldType": "number",
+          "defaultValue": 12
+        },
+        {
+          "name": "animate",
+          "label": "Display · Animate",
+          "description": "Fade the day cells in on first render and on data change.",
+          "fieldType": "boolean",
+          "defaultValue": true
+        },
+        {
+          "name": "animationDuration",
+          "label": "Display · Animation duration (ms)",
+          "description": "Duration of the fade-in animation in milliseconds.",
+          "fieldType": "number",
+          "defaultValue": 800
+        },
+        {
+          "name": "hoverHighlight",
+          "label": "Display · Hover highlight",
+          "description": "Outline the hovered day cell.",
+          "fieldType": "boolean",
+          "defaultValue": true
+        },
+        {
+          "name": "showColorLegend",
+          "label": "Display · Show color legend",
+          "description": "Show a gradient color legend for the value-to-color scale.",
+          "fieldType": "boolean",
+          "defaultValue": true
+        },
+        {
+          "name": "colorLegendPosition",
+          "label": "Display · Color legend position",
+          "description": "Where to place the color legend.",
+          "fieldType": "choice",
+          "defaultValue": "bottom",
+          "typeMetadata": { "variant": "dropdown" },
+          "choices": [
+            { "label": "Bottom", "value": "bottom" },
+            { "label": "Right", "value": "right" }
+          ]
+        },
+        {
+          "name": "colorLegendTitle",
+          "label": "Display · Color legend title",
+          "description": "Optional title shown next to the color legend.",
+          "fieldType": "string",
+          "defaultValue": ""
+        },
+        {
+          "name": "colorLegendFormat",
+          "label": "Display · Color legend / value format",
+          "description": "d3-format spec for legend ticks and the {formattedValue} tooltip token (e.g. .0f, ,.0f, .2s).",
+          "fieldType": "string",
+          "defaultValue": ""
+        },
+        {
+          "name": "showTooltip",
+          "label": "Tooltip · Show tooltip",
+          "description": "Show a hover tooltip over day cells.",
+          "fieldType": "boolean",
+          "defaultValue": true
+        },
+        {
+          "name": "tooltipTemplate",
+          "label": "Tooltip · Template",
+          "description": "HTML template with tokens {date}, {value}, {formattedValue}, {weekday}, {month}, {swatch}, {color}, plus any key on the day record. All tokens except {swatch} are HTML-escaped.",
+          "fieldType": "string",
+          "defaultValue": "{swatch}<strong>{date}</strong><br/>{formattedValue}"
+        },
+        {
+          "name": "tooltipFollowCursor",
+          "label": "Tooltip · Follow cursor",
+          "description": "Have the tooltip follow the mouse cursor; otherwise it anchors above the hovered cell.",
+          "fieldType": "boolean",
+          "defaultValue": true
+        },
+        {
+          "name": "tooltipBackground",
+          "label": "Tooltip · Background",
+          "description": "Tooltip background color.",
+          "fieldType": "string",
+          "defaultValue": "rgba(17,24,39,0.92)"
+        },
+        {
+          "name": "tooltipTextColor",
+          "label": "Tooltip · Text color",
+          "description": "Tooltip text color.",
+          "fieldType": "string",
+          "defaultValue": "#ffffff"
+        },
+        {
+          "name": "tooltipFontSize",
+          "label": "Tooltip · Font size",
+          "description": "Tooltip font size (px).",
+          "fieldType": "number",
+          "defaultValue": 12
+        }
+      ],
+      "actions": [
+        {
+          "name": "CHART_CLICKED",
+          "label": "Chart clicked",
+          "description": "Fired when the user clicks the chart background (not a specific day).",
+          "payload": [
+            { "name": "dayCount", "label": "Number of days", "description": "How many day records are rendered." },
+            { "name": "yearCount", "label": "Number of years", "description": "How many year-blocks are rendered." }
+          ]
+        },
+        {
+          "name": "DAY_CLICKED",
+          "label": "Day clicked",
+          "description": "Fired when the user clicks an individual day cell. Use to drill into details for that date.",
+          "payload": [
+            { "name": "date", "label": "Date", "description": "The clicked day as YYYY-MM-DD." },
+            { "name": "value", "label": "Value", "description": "The numeric value of the day (null if no data)." }
+          ]
+        },
+        {
+          "name": "DAY_HOVERED",
+          "label": "Day hovered",
+          "description": "Fired when the user hovers a day cell. Useful for syncing external tooltips or detail panels.",
+          "payload": [
+            { "name": "date", "label": "Date", "description": "The hovered day as YYYY-MM-DD." },
+            { "name": "value", "label": "Value", "description": "The numeric value of the day (null if no data)." }
+          ]
+        }
+      ]
+    }
+  },
+  "scopeName": "x_1295779_calendar_0"
+}
