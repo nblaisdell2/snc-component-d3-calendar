@@ -1,0 +1,20 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "snc-dev",
+      "runtimeExecutable": "C:/Program Files/ServiceNow CLI/bin/snc",
+      "runtimeArgs": ["ui-component", "develop", "--port", "8899", "--host", "127.0.0.1"],
+      "port": 8899
+    },
+    {
+      "name": "choropleth-dev",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd /d C:\\Users\\nblai\\OneDrive\\Documents\\Projects\\snc-component-d3-choropleth && snc ui-component develop --port 8898 --host 127.0.0.1"
+      ],
+      "port": 8898
+    }
+  ]
+}

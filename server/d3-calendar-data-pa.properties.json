@@ -1,0 +1,59 @@
+[
+  {
+    "name": "indicator",
+    "label": "Indicator (sys_id or name)",
+    "description": "The Performance Analytics indicator whose daily scores fill the calendar.",
+    "fieldType": "string",
+    "mandatory": true,
+    "defaultValue": ""
+  },
+  {
+    "name": "source",
+    "label": "Source",
+    "description": "auto (default) | scores | scorecard. 'scores' reads collected pa_scores; 'scorecard' computes via the PA scorecard engine (step=day); 'auto' tries pa_scores then falls back.",
+    "fieldType": "string",
+    "defaultValue": "auto"
+  },
+  {
+    "name": "from",
+    "label": "From date (YYYY-MM-DD)",
+    "description": "Optional start of the window (also the left edge when gap-filling).",
+    "fieldType": "string",
+    "defaultValue": ""
+  },
+  {
+    "name": "to",
+    "label": "To date (YYYY-MM-DD)",
+    "description": "Optional end of the window (also the right edge when gap-filling).",
+    "fieldType": "string",
+    "defaultValue": ""
+  },
+  {
+    "name": "fillGaps",
+    "label": "Fill empty days",
+    "description": "Emit a zero-value entry for every day with no score between From/To (or the observed range).",
+    "fieldType": "boolean",
+    "defaultValue": false
+  },
+  {
+    "name": "fillValue",
+    "label": "Fill value",
+    "description": "Value used for filled empty days. Default 0.",
+    "fieldType": "number",
+    "defaultValue": 0
+  },
+  {
+    "name": "dateField",
+    "label": "Advanced: pa_scores date field",
+    "description": "Override the pa_scores date column name (default 'date').",
+    "fieldType": "string",
+    "defaultValue": "date"
+  },
+  {
+    "name": "valueField",
+    "label": "Advanced: pa_scores value field",
+    "description": "Override the pa_scores value column name (default 'value').",
+    "fieldType": "string",
+    "defaultValue": "value"
+  }
+]

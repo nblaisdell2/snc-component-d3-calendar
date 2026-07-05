@@ -21,7 +21,7 @@
  * 'date' is parsed with d3-time-format ('%Y-%m-%d'); Date objects are also
  * accepted. Each day cell is colored by its value via a sequential / diverging /
  * quantized color scale (the same machinery as the matrix heatmap). Days with no
- * data render in `emptyColor`.
+ * data render in `noDataColor`.
  */
 import { select } from 'd3-selection';
 import { scaleSequential, scaleDiverging, scaleQuantize, scaleLinear } from 'd3-scale';
@@ -32,10 +32,12 @@ import {
 	interpolateBlues, interpolateGreens, interpolateOranges, interpolateReds,
 	interpolatePurples, interpolateViridis, interpolateInferno, interpolateMagma,
 	interpolateCividis, interpolateYlOrRd, interpolateYlGnBu,
-	interpolateRdYlGn, interpolateRdBu, interpolateSpectral
+	interpolateRdYlGn, interpolateRdBu, interpolateSpectral,
+	interpolateGreys, interpolatePlasma, interpolateTurbo, interpolateWarm, interpolateCool
 } from 'd3-scale-chromatic';
 import { format } from 'd3-format';
 import { color as d3color } from 'd3-color';
+import { interpolateHcl } from 'd3-interpolate';
 import {
 	easeLinear, easeCubicOut, easeCubicInOut, easeQuadOut,
 	easeExpOut, easeBackOut, easeBounceOut, easeElasticOut
@@ -56,7 +58,14 @@ const INTERPOLATORS = {
 	YlGnBu: interpolateYlGnBu,
 	RdYlGn: interpolateRdYlGn,
 	RdBu: interpolateRdBu,
-	spectral: interpolateSpectral
+	spectral: interpolateSpectral,
+	greys: interpolateGreys,
+	plasma: interpolatePlasma,
+	turbo: interpolateTurbo,
+	warm: interpolateWarm,
+	cool: interpolateCool,
+	ylGnBu: interpolateYlGnBu,
+	ylOrRd: interpolateYlOrRd
 };
 
 // Easing curves selectable via the `animationEasing` property.
@@ -149,17 +158,28 @@ export function drawChart(container, props, dispatch) {
 	// ----- normalize look-and-feel props -----
 	const colorScaleType = ['sequential', 'diverging', 'quantize'].indexOf(props.colorScaleType) > -1 ? props.colorScaleType : 'sequential';
 	const colorScheme = INTERPOLATORS[props.colorScheme] ? props.colorScheme : 'greens';
+	const valueScheme = INTERPOLATORS[props.valueColorScheme] ? props.valueColorScheme : colorScheme;
+	const colorMode = props.colorMode === 'custom' ? 'custom' : 'scheme';
+	// custom-gradient endpoints; fall back to defaults when a color fails to parse
+	const customColorStart = d3color(props.customColorStart) ? props.customColorStart : '#ebedf0';
+	const customColorEnd = d3color(props.customColorEnd) ? props.customColorEnd : '#216e39';
 	const reverseColors = props.reverseColors === true;
 	const quantizeSteps = Math.max(2, Math.round(num(props.quantizeSteps, 5)));
 
-	const cellSize = Math.max(4, num(props.cellSize, 14));
+	const fixedCellSize = Math.max(4, num(props.cellSize, 14));
 	const cellGap = Math.max(0, num(props.cellGap, 3));
 	const cellRadius = Math.max(0, num(props.cellRadius, 2));
-	const cellStep = cellSize + cellGap;
+	const cellSizeMode = props.cellSizeMode === 'fixed' ? 'fixed' : 'fit';
 
 	const weekStart = props.weekStart === 'monday' ? 'monday' : 'sunday';
 	const yearOrder = props.yearOrder === 'desc' ? 'desc' : 'asc';
-	const emptyColor = props.emptyColor || '#ebedf0';
+	const noDataColor = props.noDataColor || '#ebedf0';
+
+	const showToday = props.showToday !== false;
+	const todayColor = props.todayColor || '#ef4444';
+	const todayDate = isBlank(props.todayDate) ? new Date() : toDate(props.todayDate);
+	const showWeekends = props.showWeekends === true;
+	const weekendColor = props.weekendColor || '#f3f4f6';
 
 	const showMonthLabels = props.showMonthLabels !== false;
 	const showWeekdayLabels = props.showWeekdayLabels !== false;
@@ -173,16 +193,26 @@ export function drawChart(container, props, dispatch) {
 	const animationDuration = Math.max(0, num(props.animationDuration, 800));
 	const animate = props.animate !== false && animationDuration > 0;
 	const easeFn = EASINGS[props.animationEasing] || easeCubicOut;
+	const animationStagger = Math.max(0, num(props.animationStagger, 0)); // ms delay per cell
 
 	const hoverHighlight = props.hoverHighlight !== false;
+	const hoverColor = props.hoverColor || '';
+	const hoverDimOthers = props.hoverDimOthers === true;
+	const dropShadow = props.dropShadow !== false;
+	const shadowBlur = Math.max(0, num(props.shadowBlur, 4));
 	const showColorLegend = props.showColorLegend !== false;
 	const colorLegendPosition = props.colorLegendPosition === 'right' ? 'right' : 'bottom';
 	const colorLegendTitle = props.colorLegendTitle || '';
+	const colorLegendMargin = Math.max(0, num(props.colorLegendMargin, 8));
+	const colorLegendTitlePosition = ['top', 'bottom', 'left', 'right'].indexOf(props.colorLegendTitlePosition) > -1
+		? props.colorLegendTitlePosition
+		: 'top';
 
 	const axisColor = props.axisColor || '#6b7280';
 	const axisTextColor = props.axisTextColor || '#6b7280';
 	const backgroundColor = props.backgroundColor || 'transparent';
 	const fontFamily = props.fontFamily || 'inherit';
+	const axisFontFamily = props.axisFontFamily || fontFamily;
 	const chartTitle = props.chartTitle || '';
 	const titleColor = props.titleColor || '#374151';
 
@@ -208,6 +238,12 @@ export function drawChart(container, props, dispatch) {
 	};
 	const valueFmt = makeFmt(props.colorLegendFormat);
 
+	// ----- in-cell day values -----
+	const showDayValues = props.showDayValues === true;
+	const dayValueColor = props.dayValueColor || '';
+	const dayValueFontSize = Math.max(0, num(props.dayValueFontSize, 0));
+	const dayValueFmt = isBlank(props.dayValueFormat) ? valueFmt : makeFmt(props.dayValueFormat);
+
 	// ----- value domain (drives the color scale) -----
 	const finite = days.map((d) => d.value).filter((v) => Number.isFinite(v));
 	const dataMin = finite.length ? Math.min.apply(null, finite) : 0;
@@ -217,14 +253,18 @@ export function drawChart(container, props, dispatch) {
 	let domMax = isBlank(props.colorMax) ? dataMax : num(props.colorMax, dataMax);
 	if (domMax === domMin) domMax = domMin + 1;
 
-	const baseInterp = INTERPOLATORS[colorScheme];
+	// Custom gradients interpolate in HCL for perceptually even ramps; everything
+	// downstream (cells, legend gradient, day-value contrast) consumes `interp`.
+	const baseInterp = colorMode === 'custom'
+		? interpolateHcl(customColorStart, customColorEnd)
+		: INTERPOLATORS[valueScheme];
 	const interp = reverseColors ? (t) => baseInterp(1 - t) : baseInterp;
 
 	let colorScale;
 	if (colorScaleType === 'diverging') {
 		const autoMid = (dataMean >= domMin && dataMean <= domMax) ? dataMean : (domMin + domMax) / 2;
 		const mid = isBlank(props.divergingMidpoint) ? autoMid : num(props.divergingMidpoint, autoMid);
-		colorScale = scaleDiverging([domMin, mid, domMax], interp);
+		colorScale = scaleDiverging([domMin, mid, domMax], interp).clamp(true);
 	} else if (colorScaleType === 'quantize') {
 		const range = [];
 		for (let i = 0; i < quantizeSteps; i += 1) {
@@ -232,9 +272,15 @@ export function drawChart(container, props, dispatch) {
 		}
 		colorScale = scaleQuantize().domain([domMin, domMax]).range(range);
 	} else {
-		colorScale = scaleSequential([domMin, domMax], interp);
+		// clamp: days outside a fixed colorMin/colorMax domain render at the
+		// endpoint colors instead of extrapolating (HCL extrapolation goes black)
+		colorScale = scaleSequential([domMin, domMax], interp).clamp(true);
 	}
-	const fillFor = (v) => (Number.isFinite(v) ? colorScale(v) : emptyColor);
+	const fillFor = (v) => (Number.isFinite(v) ? colorScale(v) : noDataColor);
+	const isWeekendDay = (date) => { const wd = date.getDay(); return wd === 0 || wd === 6; };
+	const cellFill = (d) => (d.value === null
+		? (showWeekends && isWeekendDay(d.date) ? weekendColor : noDataColor)
+		: fillFor(d.value));
 
 	// ----- clear previous render -----
 	const root = select(container);
@@ -259,29 +305,50 @@ export function drawChart(container, props, dispatch) {
 		return Math.floor((dayDiff + startOffset) / 7);
 	};
 
-	// ----- block geometry -----
-	const weekdayLabelW = showWeekdayLabels ? Math.round(cellSize * 2.2) + 6 : 0;
+	// ----- block geometry (partial; cell-dependent metrics computed after margins) -----
 	const monthLabelH = showMonthLabels ? axisFontSize + 6 : 0;
-	const gridW = 53 * cellStep; // up to 53 week columns
-	const gridH = 7 * cellStep;
-	const blockGap = Math.round(cellSize * 1.6) + axisFontSize + 8; // space between stacked year blocks (incl. year label)
-	const yearLabelH = axisFontSize + 6;
 
 	const margin = { top: 8, right: 12, bottom: 8, left: 12 };
 	if (chartTitle) margin.top += titleFontSize + 18;
 
 	// reserve for the color legend
 	const legendThick = 14;
-	const legendTickRoom = axisFontSize + 8;
-	const legendGap = 16;
+	const legendTickRoom = axisFontSize + 8; // vertical room for tick labels (bottom legend)
 	const legendTitleRoom = colorLegendTitle ? axisFontSize + 6 : 0;
+	// Estimate the widest tick label so the right legend reserves enough horizontal
+	// room (and its title clears the labels) for whatever value format is in use.
+	const legendTickFmt = isBlank(props.colorLegendFormat) ? (n) => `${n}` : valueFmt;
+	const legendMaxChars = Math.max(1, ...[domMin, (domMin + domMax) / 2, domMax]
+		.map((v) => String(legendTickFmt(v)).length));
+	const estTickLabelW = Math.ceil(legendMaxChars * axisFontSize * 0.62);
+	const legendTickRoomRight = 4 + estTickLabelW + 4; // tickSize + label width + pad
 	if (showColorLegend) {
 		if (colorLegendPosition === 'right') {
-			margin.right += legendThick + legendTickRoom + legendGap + legendTitleRoom;
+			margin.right += colorLegendMargin + legendThick + legendTickRoomRight + legendTitleRoom;
 		} else {
-			margin.bottom += legendThick + legendTickRoom + legendGap + legendTitleRoom;
+			margin.bottom += colorLegendMargin + legendThick + legendTickRoom + legendTitleRoom;
 		}
 	}
+
+	// ----- cell geometry (width-aware) -----
+	let cellSize, cellStep, weekdayLabelW;
+	if (cellSizeMode === 'fixed') {
+		cellSize = fixedCellSize;
+		cellStep = cellSize + cellGap;
+		weekdayLabelW = showWeekdayLabels ? Math.round(cellSize * 2.2) + 6 : 0;
+	} else {
+		// fit-to-width: fill the horizontal space with 53 week columns.
+		// Reserve the weekday gutter from font size (stable) to avoid a circular
+		// dependency on cellSize, then split the remaining width across 53 columns.
+		weekdayLabelW = showWeekdayLabels ? Math.round(axisFontSize * 2) + 8 : 0;
+		const availGrid = width - margin.left - margin.right - weekdayLabelW;
+		cellStep = Math.max(5, availGrid / 53);
+		cellSize = Math.max(4, cellStep - cellGap);
+	}
+	const gridW = 53 * cellStep; // up to 53 week columns
+	const gridH = 7 * cellStep;
+	const blockGap = Math.round(cellSize * 1.6) + axisFontSize + 8; // space between stacked year blocks (incl. year label)
+	const yearLabelH = axisFontSize + 6;
 
 	// ----- root svg + click target -----
 	const svg = root
@@ -292,6 +359,20 @@ export function drawChart(container, props, dispatch) {
 		.on('click', () => {
 			dispatch('CHART_CLICKED', { dayCount: days.length, yearCount: years0.length });
 		});
+
+	// drop-shadow filter
+	if (dropShadow) {
+		const shadowDefs = svg.append('defs');
+		const filter = shadowDefs.append('filter')
+			.attr('id', 'cc-shadow')
+			.attr('x', '-30%').attr('y', '-30%')
+			.attr('width', '160%').attr('height', '160%');
+		filter.append('feDropShadow')
+			.attr('dx', 0)
+			.attr('dy', 1)
+			.attr('stdDeviation', shadowBlur)
+			.attr('flood-color', props.shadowColor || 'rgba(0,0,0,0.25)');
+	}
 
 	const drawTitle = (w) => {
 		if (!chartTitle) return;
@@ -399,6 +480,7 @@ export function drawChart(container, props, dispatch) {
 		block.append('text').attr('class', 'cc-year-label')
 			.attr('x', 0).attr('y', axisFontSize)
 			.attr('fill', axisTextColor).style('font-size', `${axisFontSize}px`).style('font-weight', '600')
+			.style('font-family', axisFontFamily)
 			.text(String(year));
 
 		const gridG = block.append('g').attr('transform', `translate(0,${yearLabelH + blockGridTop})`);
@@ -417,6 +499,7 @@ export function drawChart(container, props, dispatch) {
 					.attr('dominant-baseline', 'central')
 					.attr('fill', axisTextColor)
 					.style('font-size', `${Math.max(9, axisFontSize - 2)}px`)
+					.style('font-family', axisFontFamily)
 					.text(name);
 			});
 		}
@@ -437,7 +520,8 @@ export function drawChart(container, props, dispatch) {
 			};
 		});
 
-		const cellLayer = gridG.append('g').attr('class', 'cc-cells');
+		const cellLayer = gridG.append('g').attr('class', 'cc-cells')
+			.attr('filter', dropShadow ? 'url(#cc-shadow)' : null);
 		const sel = cellLayer.selectAll('rect').data(cells).join('rect')
 			.attr('class', 'cc-day')
 			.attr('x', (d) => d.col * cellStep)
@@ -446,9 +530,29 @@ export function drawChart(container, props, dispatch) {
 			.attr('height', cellSize)
 			.attr('rx', Math.min(cellRadius, cellSize / 2))
 			.attr('ry', Math.min(cellRadius, cellSize / 2))
-			.attr('fill', (d) => (d.value === null ? emptyColor : fillFor(d.value)))
+			.attr('fill', cellFill)
 			.style('cursor', 'pointer');
 
+		// in-cell value labels (contrast-aware); drawn above the rects but transparent to the mouse
+		if (showDayValues) {
+			const labelLayer = gridG.append('g').attr('class', 'cc-day-values')
+				.style('pointer-events', 'none');
+			cells.filter((d) => d.value !== null).forEach((d) => {
+				const text = dayValueFmt(d.value);
+				// auto-fit: bounded by cell height and by width (~0.62em avg char width)
+				const autoPx = Math.min(cellSize * 0.55, (cellSize - 2) / (0.62 * Math.max(1, text.length)));
+				const fontPx = dayValueFontSize > 0 ? dayValueFontSize : autoPx;
+				if (dayValueFontSize <= 0 && fontPx < 7) return; // auto mode: skip unreadable labels
+				labelLayer.append('text').attr('class', 'cc-day-value')
+					.attr('x', d.col * cellStep + cellSize / 2)
+					.attr('y', d.row * cellStep + cellSize / 2)
+					.attr('text-anchor', 'middle').attr('dominant-baseline', 'central')
+					.attr('fill', dayValueColor || contrastColor(fillFor(d.value)))
+					.style('font-size', `${fontPx}px`)
+					.datum(d) // matches the rects' datum so the fade-in stagger works for both
+					.text(text);
+			});
+		}
 
 		// month labels + borders
 		const months = [];
@@ -463,6 +567,7 @@ export function drawChart(container, props, dispatch) {
 					.attr('y', yearLabelH + axisFontSize)
 					.attr('fill', axisTextColor)
 					.style('font-size', `${Math.max(9, axisFontSize - 1)}px`)
+					.style('font-family', axisFontFamily)
 					.text(fmtMonthShort(mDate));
 			});
 		}
@@ -496,6 +601,20 @@ export function drawChart(container, props, dispatch) {
 			});
 		}
 
+		// today marker: outline today's cell (todayDate overrides which day counts)
+		if (showToday && todayDate && todayDate.getFullYear() === year) {
+			const td = timeDay.floor(todayDate);
+			gridG.append('rect').attr('class', 'cc-today').style('pointer-events', 'none')
+				.attr('x', weekIndexOf(td, yearStart) * cellStep)
+				.attr('y', dowOf(td) * cellStep)
+				.attr('width', cellSize)
+				.attr('height', cellSize)
+				.attr('rx', Math.min(cellRadius, cellSize / 2))
+				.attr('ry', Math.min(cellRadius, cellSize / 2))
+				.attr('fill', 'none')
+				.attr('stroke', todayColor).attr('stroke-width', 2);
+		}
+
 		// hover outline overlay for this block
 		const hoverRect = hoverHighlight
 			? gridG.append('rect').attr('class', 'cc-hover').style('pointer-events', 'none')
@@ -513,6 +632,11 @@ export function drawChart(container, props, dispatch) {
 						.attr('stroke', d.value === null ? axisColor : contrastColor(fillFor(d.value)))
 						.style('opacity', 1);
 				}
+				if (hoverHighlight && hoverColor) select(this).attr('fill', hoverColor);
+				if (hoverDimOthers) {
+					svg.selectAll('.cc-day').style('opacity', 0.3);
+					select(this).style('opacity', 1);
+				}
 				if (tooltipEl) {
 					tooltipEl.html(renderTemplate(d)).style('display', 'block').style('opacity', 1);
 				}
@@ -526,8 +650,10 @@ export function drawChart(container, props, dispatch) {
 				const anchorPy = margin.top + blockTop + yearLabelH + blockGridTop + d.row * cellStep;
 				if (tooltipEl) placeTooltip(event.clientX, event.clientY, anchorPx, anchorPy);
 			})
-			.on('mouseleave', function () {
+			.on('mouseleave', function (event, d) {
 				if (hoverRect) hoverRect.style('opacity', 0);
+				if (hoverHighlight && hoverColor) select(this).attr('fill', cellFill(d));
+				if (hoverDimOthers) svg.selectAll('.cc-day').style('opacity', 1);
 				if (tooltipEl) tooltipEl.style('opacity', 0).style('display', 'none');
 			})
 			.on('click', function (event, d) {
@@ -548,8 +674,11 @@ export function drawChart(container, props, dispatch) {
 		const legendFmtSpec = props.colorLegendFormat;
 
 		if (colorLegendPosition === 'right') {
+			// title on the left of the bar reserves a slot; otherwise it sits after the ticks
+			const titleLeft = colorLegendTitle && colorLegendTitlePosition === 'left';
+			const gridRight = plotLeft + Math.min(gridW, innerW);
 			const barH = Math.max(40, Math.min(stacksH * 0.8, 240));
-			const barX = plotLeft + Math.min(gridW, innerW) + legendGap;
+			const barX = gridRight + colorLegendMargin + (titleLeft ? legendTitleRoom : 0);
 			const barY = margin.top + (stacksH - barH) / 2;
 			const grad = defs.append('linearGradient').attr('id', gradId)
 				.attr('x1', 0).attr('y1', 1).attr('x2', 0).attr('y2', 0);
@@ -565,18 +694,29 @@ export function drawChart(container, props, dispatch) {
 				.attr('transform', `translate(${barX + legendThick},0)`)
 				.call(axisRight(ls).ticks(5).tickSize(4).tickFormat(isBlank(legendFmtSpec) ? null : valueFmt));
 			axis.selectAll('line').attr('stroke', axisColor);
-			axis.selectAll('text').attr('fill', axisTextColor).style('font-size', `${axisFontSize}px`);
+			axis.selectAll('text').attr('fill', axisTextColor).style('font-size', `${axisFontSize}px`).style('font-family', axisFontFamily);
 			axis.select('.domain').remove();
 			if (colorLegendTitle) {
+				// measure the rendered axis so a right-side title clears the actual tick labels
+				const axisNode = axis.node();
+				const axisW = (axisNode && axisNode.getBBox && axisNode.getBBox().width) || (4 + estTickLabelW);
+				const titleX = titleLeft
+					? gridRight + colorLegendMargin
+					: barX + legendThick + axisW + axisFontSize;
 				legend.append('text')
-					.attr('transform', `translate(${barX + legendThick + legendTickRoom + axisFontSize},${barY + barH / 2}) rotate(-90)`)
+					.attr('transform', `translate(${titleX},${barY + barH / 2}) rotate(-90)`)
 					.attr('text-anchor', 'middle').attr('fill', axisTextColor)
-					.style('font-size', `${axisFontSize}px`).style('font-weight', '600').text(colorLegendTitle);
+					.style('font-size', `${axisFontSize}px`).style('font-weight', '600')
+					.style('font-family', axisFontFamily).text(colorLegendTitle);
 			}
 		} else {
 			const barW = Math.max(60, Math.min(gridW, innerW) * 0.6);
 			const barX = plotLeft + (Math.min(gridW, innerW) - barW) / 2;
-			const barY = height - margin.bottom + legendGap - legendTickRoom;
+			// anchor the legend group a clean margin below the calendar grid
+			const gridBottom = margin.top + stacksH;
+			const groupTop = gridBottom + colorLegendMargin;
+			const titleBelow = colorLegendTitle && colorLegendTitlePosition === 'bottom';
+			const barY = groupTop + (colorLegendTitle && !titleBelow ? legendTitleRoom : 0);
 			const grad = defs.append('linearGradient').attr('id', gradId)
 				.attr('x1', 0).attr('y1', 0).attr('x2', 1).attr('y2', 0);
 			for (let i = 0; i <= STOPS; i += 1) {
@@ -591,13 +731,17 @@ export function drawChart(container, props, dispatch) {
 				.attr('transform', `translate(0,${barY + legendThick})`)
 				.call(axisBottom(ls).ticks(5).tickSize(4).tickFormat(isBlank(legendFmtSpec) ? null : valueFmt));
 			axis.selectAll('line').attr('stroke', axisColor);
-			axis.selectAll('text').attr('fill', axisTextColor).style('font-size', `${axisFontSize}px`);
+			axis.selectAll('text').attr('fill', axisTextColor).style('font-size', `${axisFontSize}px`).style('font-family', axisFontFamily);
 			axis.select('.domain').remove();
 			if (colorLegendTitle) {
+				const titleY = titleBelow
+					? barY + legendThick + legendTickRoom + axisFontSize
+					: groupTop + axisFontSize;
 				legend.append('text')
-					.attr('x', barX + barW / 2).attr('y', barY - 5)
+					.attr('x', barX + barW / 2).attr('y', titleY)
 					.attr('text-anchor', 'middle').attr('fill', axisTextColor)
-					.style('font-size', `${axisFontSize}px`).style('font-weight', '600').text(colorLegendTitle);
+					.style('font-size', `${axisFontSize}px`).style('font-weight', '600')
+					.style('font-family', axisFontFamily).text(colorLegendTitle);
 			}
 		}
 	}
@@ -606,14 +750,17 @@ export function drawChart(container, props, dispatch) {
 	if (animate && typeof requestAnimationFrame === 'function') {
 		const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : new Date().getTime());
 		const t0 = now();
-		const staggerPer = 4; // ms per diagonal step
-		const maxDiag = 53 + 7;
-		const total = animationDuration + staggerPer * maxDiag;
-		const sels = svg.selectAll('.cc-day').style('opacity', 0);
+		const staggerPer = 4; // ms per diagonal step (default wave when no explicit stagger)
+		const delayOf = (d) => (animationStagger > 0
+			? animationStagger * (d.col * 7 + d.row)
+			: staggerPer * (d.col + d.row));
+		const maxDelay = animationStagger > 0 ? animationStagger * 53 * 7 : staggerPer * (53 + 7);
+		const total = animationDuration + maxDelay;
+		const sels = svg.selectAll('.cc-day, .cc-day-value').style('opacity', 0);
 		const tick = () => {
 			const elapsed = now() - t0;
 			sels.each(function (d) {
-				const delay = staggerPer * (d.col + d.row);
+				const delay = delayOf(d);
 				const k = easeFn(Math.max(0, Math.min(1, (elapsed - delay) / animationDuration)));
 				select(this).style('opacity', k);
 			});

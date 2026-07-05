@@ -1,10 +1,15 @@
-import { createCustomElement, actionTypes } from '@servicenow/ui-core';
-import snabbdom from '@servicenow/ui-renderer-snabbdom';
-import styles from './styles.scss';
-import { drawChart } from './chart';
-import { SAMPLE_DATA } from './sampleData';
+import { createCustomElement, actionTypes } from "@servicenow/ui-core";
+import snabbdom from "@servicenow/ui-renderer-snabbdom";
+import styles from "./styles.scss";
+import { drawChart } from "./chart";
+import { SAMPLE_DATA } from "./sampleData";
 
-const { COMPONENT_RENDERED, COMPONENT_DOM_READY, COMPONENT_PROPERTY_CHANGED, COMPONENT_DISCONNECTED } = actionTypes;
+const {
+	COMPONENT_RENDERED,
+	COMPONENT_DOM_READY,
+	COMPONENT_PROPERTY_CHANGED,
+	COMPONENT_DISCONNECTED,
+} = actionTypes;
 
 /**
  * The view only renders a single stable container. D3 owns everything inside it
@@ -17,12 +22,13 @@ const view = () => <div className="cc-root" />;
 /** Resolve the D3 mount node inside the (open) shadow root. */
 const getContainer = (host) =>
 	host && host.shadowRoot
-		? host.shadowRoot.querySelector('.cc-root') || host.shadowRoot.querySelector('div')
+		? host.shadowRoot.querySelector(".cc-root") ||
+			host.shadowRoot.querySelector("div")
 		: null;
 
 /** Coerce a UI Builder value into a CSS length ("100%", "12px"; bare numbers -> px). */
 const cssLen = (v, fallback) => {
-	if (v === undefined || v === null || v === '') return fallback;
+	if (v === undefined || v === null || v === "") return fallback;
 	return /^\d+(\.\d+)?$/.test(String(v)) ? `${v}px` : String(v);
 };
 
@@ -34,17 +40,18 @@ const render = ({ host, properties, dispatch }) => {
 	const container = getContainer(host);
 	if (!container) return;
 	// Configurable outer footprint so the widget need not span the full page width.
-	host.style.display = 'block';
-	host.style.boxSizing = 'border-box';
-	host.style.width = cssLen(properties.componentWidth, '100%');
-	host.style.maxWidth = '100%';
-	host.style.padding = cssLen(properties.componentPadding, '0');
+	host.style.display = "block";
+	host.style.boxSizing = "border-box";
+	host.style.width = cssLen(properties.componentWidth, "100%");
+	host.style.maxWidth = "100%";
+	host.style.padding = cssLen(properties.componentPadding, "0");
 	// optional widget border (Header & border section)
 	const borderW = parseFloat(properties.borderWidth) || 0;
-	host.style.border = properties.borderColor && borderW > 0
-		? `${borderW}px solid ${properties.borderColor}`
-		: 'none';
-	host.style.borderRadius = cssLen(properties.borderRadius, '0');
+	host.style.border =
+		properties.borderColor && borderW > 0
+			? `${borderW}px solid ${properties.borderColor}`
+			: "none";
+	host.style.borderRadius = cssLen(properties.borderRadius, "0");
 	const data = hasData(properties.data) ? properties.data : SAMPLE_DATA;
 	const effectiveProps = { ...properties, data };
 	// stash latest inputs so the ResizeObserver can redraw on container resize
@@ -54,40 +61,47 @@ const render = ({ host, properties, dispatch }) => {
 		// Record the width we just drew at so the ResizeObserver can distinguish a real
 		// resize from its own initial/no-op callback -- that callback would otherwise
 		// repaint with animation off and snap the fade-in straight to its end state.
-		host._ccWidth = container.getBoundingClientRect().width || container.clientWidth || 0;
+		host._ccWidth =
+			container.getBoundingClientRect().width || container.clientWidth || 0;
 	} catch (e) {
 		// Safety net: surface a render failure instead of failing silently.
 		container.textContent = `Chart error: ${e && e.message ? e.message : String(e)}`;
 		// eslint-disable-next-line no-console
-		if (typeof console !== 'undefined') console.error('[calendar] render failed', e);
+		if (typeof console !== "undefined")
+			console.error("[calendar] render failed", e);
 	}
 };
 
-createCustomElement('x-1295779-calendar-chart-uic', {
+createCustomElement("x-2114311-calendar-chart-uic", {
 	renderer: { type: snabbdom },
 	view,
 	styles,
 	properties: {
 		// Keep in sync with now-ui.json. JSON-typed defaults (data) live HERE.
 		data: { default: SAMPLE_DATA },
-		chartTitle: { default: 'Daily Ticket Volume' },
+		chartTitle: { default: "Daily Ticket Volume" },
 		titleFontSize: { default: 18 },
-		titleColor: { default: '#374151' },
-		componentWidth: { default: '100%' },
-		componentPadding: { default: '12px' },
-		backgroundColor: { default: 'transparent' },
-		borderColor: { default: '' },
+		titleColor: { default: "#374151" },
+		componentWidth: { default: "100%" },
+		componentPadding: { default: "12px" },
+		backgroundColor: { default: "transparent" },
+		borderColor: { default: "" },
 		borderWidth: { default: 0 },
 		borderRadius: { default: 0 },
 		chartHeight: { default: 200 },
 		cellSize: { default: 14 },
 		cellGap: { default: 3 },
 		cellRadius: { default: 2 },
-		weekStart: { default: 'sunday' },
-		yearOrder: { default: 'asc' },
-		emptyColor: { default: '#ebedf0' },
-		colorScaleType: { default: 'sequential' },
-		colorScheme: { default: 'greens' },
+		cellSizeMode: { default: "fit" },
+		weekStart: { default: "sunday" },
+		yearOrder: { default: "asc" },
+		noDataColor: { default: "#ebedf0" },
+		colorScaleType: { default: "sequential" },
+		colorMode: { default: "scheme" },
+		colorScheme: { default: "greens" },
+		valueColorScheme: { default: "" },
+		customColorStart: { default: "#ebedf0" },
+		customColorEnd: { default: "#216e39" },
 		reverseColors: { default: false },
 		colorMin: { default: null },
 		colorMax: { default: null },
@@ -95,26 +109,47 @@ createCustomElement('x-1295779-calendar-chart-uic', {
 		quantizeSteps: { default: 5 },
 		showMonthLabels: { default: true },
 		showWeekdayLabels: { default: true },
-		weekdayLabelMode: { default: 'alternate' },
+		weekdayLabelMode: { default: "alternate" },
 		showMonthBorders: { default: false },
-		monthBorderColor: { default: '#c6c6c6' },
-		dateFormat: { default: '%b %-d, %Y' },
-		fontFamily: { default: '' },
-		axisTextColor: { default: '#6b7280' },
+		monthBorderColor: { default: "#c6c6c6" },
+		showToday: { default: true },
+		todayDate: { default: "" },
+		todayColor: { default: "#ef4444" },
+		showWeekends: { default: false },
+		weekendColor: { default: "#f3f4f6" },
+		dateFormat: { default: "%b %-d, %Y" },
+		fontFamily: { default: "" },
+		axisTextColor: { default: "#6b7280" },
 		axisFontSize: { default: 12 },
+		axisFontFamily: { default: "" },
+		showDayValues: { default: false },
+		dayValueColor: { default: "" },
+		dayValueFontSize: { default: 0 },
+		dayValueFormat: { default: "" },
 		animate: { default: true },
 		animationDuration: { default: 800 },
+		animationEasing: { default: "cubicOut" },
+		animationStagger: { default: 0 },
 		hoverHighlight: { default: true },
+		hoverColor: { default: "" },
+		hoverDimOthers: { default: false },
+		dropShadow: { default: true },
+		shadowColor: { default: "rgba(0,0,0,0.25)" },
+		shadowBlur: { default: 4 },
 		showColorLegend: { default: true },
-		colorLegendPosition: { default: 'bottom' },
-		colorLegendTitle: { default: '' },
-		colorLegendFormat: { default: '' },
+		colorLegendPosition: { default: "bottom" },
+		colorLegendTitle: { default: "" },
+		colorLegendMargin: { default: 8 },
+		colorLegendTitlePosition: { default: "top" },
+		colorLegendFormat: { default: "" },
 		showTooltip: { default: true },
-		tooltipTemplate: { default: '{swatch}<strong>{date}</strong><br/>{formattedValue}' },
+		tooltipTemplate: {
+			default: "{swatch}<strong>{date}</strong><br/>{formattedValue}",
+		},
 		tooltipFollowCursor: { default: true },
-		tooltipBackground: { default: 'rgba(17,24,39,0.92)' },
-		tooltipTextColor: { default: '#ffffff' },
-		tooltipFontSize: { default: 12 }
+		tooltipBackground: { default: "rgba(17,24,39,0.92)" },
+		tooltipTextColor: { default: "#ffffff" },
+		tooltipFontSize: { default: 12 },
 	},
 	actionHandlers: {
 		// Fires after each (re)render -- covers initial paint.
@@ -127,11 +162,14 @@ createCustomElement('x-1295779-calendar-chart-uic', {
 		[COMPONENT_DOM_READY]: (coeffects) => {
 			const { host } = coeffects;
 			render(coeffects);
-			if (typeof ResizeObserver !== 'undefined' && !host._ccResizeObserver) {
+			if (typeof ResizeObserver !== "undefined" && !host._ccResizeObserver) {
 				const ro = new ResizeObserver(() => {
 					const last = host._ccLast;
 					if (!last || !last.container) return;
-					const w = last.container.getBoundingClientRect().width || last.container.clientWidth || 0;
+					const w =
+						last.container.getBoundingClientRect().width ||
+						last.container.clientWidth ||
+						0;
 					const prevW = host._ccWidth || 0;
 					// Only redraw on a genuine width change. observe() fires an initial
 					// no-op callback; ignoring it (and height-only changes) keeps the
@@ -139,7 +177,11 @@ createCustomElement('x-1295779-calendar-chart-uic', {
 					if (Math.abs(w - prevW) < 1) return;
 					const wasUnsized = prevW < 1;
 					host._ccWidth = w;
-					drawChart(last.container, { ...last.props, animate: wasUnsized ? last.props.animate : false }, last.dispatch);
+					drawChart(
+						last.container,
+						{ ...last.props, animate: wasUnsized ? last.props.animate : false },
+						last.dispatch,
+					);
 				});
 				const target = getContainer(host);
 				if (target) {
@@ -153,6 +195,6 @@ createCustomElement('x-1295779-calendar-chart-uic', {
 				host._ccResizeObserver.disconnect();
 				host._ccResizeObserver = null;
 			}
-		}
-	}
+		},
+	},
 });

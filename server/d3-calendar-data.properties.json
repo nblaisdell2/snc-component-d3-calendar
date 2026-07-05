@@ -1,0 +1,67 @@
+[
+  {
+    "name": "table",
+    "label": "Table",
+    "description": "Table to query, e.g. 'incident'.",
+    "fieldType": "string",
+    "mandatory": true,
+    "defaultValue": "incident"
+  },
+  {
+    "name": "filter",
+    "label": "Filter (encoded query)",
+    "description": "Optional encoded query to scope the rows, e.g. 'active=true'.",
+    "fieldType": "string",
+    "defaultValue": ""
+  },
+  {
+    "name": "dateField",
+    "label": "Date field (bucketed by day)",
+    "description": "Date/datetime field whose day drives each cell, e.g. 'opened_at'.",
+    "fieldType": "string",
+    "mandatory": true,
+    "defaultValue": "opened_at"
+  },
+  {
+    "name": "metric",
+    "label": "Metric",
+    "description": "Aggregation per day: count | sum | avg | min | max. Default 'count'.",
+    "fieldType": "string",
+    "defaultValue": "count"
+  },
+  {
+    "name": "valueField",
+    "label": "Value field",
+    "description": "Numeric field to aggregate (required when metric is not 'count'), e.g. 'business_duration'.",
+    "fieldType": "string",
+    "defaultValue": ""
+  },
+  {
+    "name": "from",
+    "label": "From date (YYYY-MM-DD)",
+    "description": "Optional start of the window. Also used as the left edge when gap-filling.",
+    "fieldType": "string",
+    "defaultValue": ""
+  },
+  {
+    "name": "to",
+    "label": "To date (YYYY-MM-DD)",
+    "description": "Optional end of the window. Also used as the right edge when gap-filling.",
+    "fieldType": "string",
+    "defaultValue": ""
+  },
+  {
+    "name": "fillGaps",
+    "label": "Fill empty days",
+    "description": "Emit a zero-value entry for every day with no rows (between From/To, or the observed min/max day). Off = only days that have data.",
+    "fieldType": "boolean",
+    "defaultValue": false
+  },
+  {
+    "name": "fillValue",
+    "label": "Fill value",
+    "description": "Value used for filled empty days. Default 0.",
+    "fieldType": "number",
+    "defaultValue": 0
+  }
+]
